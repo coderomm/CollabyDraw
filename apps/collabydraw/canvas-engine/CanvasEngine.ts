@@ -2216,14 +2216,39 @@ export class CanvasEngine {
         fillStyle
       );
 
-      const diamondPoints: Point[] = [
-        [centerX, centerY - halfHeight],
-        [centerX + halfWidth, centerY],
-        [centerX, centerY + halfHeight],
-        [centerX - halfWidth, centerY],
-      ];
+      if (rounded === "round") {
+        const sideLength = Math.sqrt(
+          normalizedWidth ** 2 + normalizedHeight ** 2
+        );
+        const r =
+          Math.min(normalizedWidth, normalizedHeight) * ROUND_RADIUS_FACTOR;
+        const f = sideLength > 0 ? r / sideLength : 0;
+        const dx = halfWidth * f;
+        const dy = halfHeight * f;
 
-      this.roughCanvas.polygon(diamondPoints, options);
+        this.roughCanvas.path(
+          `M ${centerX - halfWidth + dx} ${centerY - dy}
+           L ${centerX - dx} ${centerY - halfHeight + dy}
+           Q ${centerX} ${centerY - halfHeight}, ${centerX + dx} ${centerY - halfHeight + dy}
+           L ${centerX + halfWidth - dx} ${centerY - dy}
+           Q ${centerX + halfWidth} ${centerY}, ${centerX + halfWidth - dx} ${centerY + dy}
+           L ${centerX + dx} ${centerY + halfHeight - dy}
+           Q ${centerX} ${centerY + halfHeight}, ${centerX - dx} ${centerY + halfHeight - dy}
+           L ${centerX - halfWidth + dx} ${centerY + dy}
+           Q ${centerX - halfWidth} ${centerY}, ${centerX - halfWidth + dx} ${centerY - dy}
+           Z`,
+          options
+        );
+      } else {
+        const diamondPoints: Point[] = [
+          [centerX, centerY - halfHeight],
+          [centerX + halfWidth, centerY],
+          [centerX, centerY + halfHeight],
+          [centerX - halfWidth, centerY],
+        ];
+
+        this.roughCanvas.polygon(diamondPoints, options);
+      }
     }
   }
 
