@@ -111,11 +111,10 @@ export default function CanvasBoard() {
                 window.removeEventListener('hashchange', handleHashChange);
             }
         };
-    }, [pathname, searchParams, status, session]);
+    }, [pathname, searchParams, status, session, router]);
 
     useEffect(() => {
         setCanvasEngineState(prev => ({ ...prev, canvasColor: canvasBgLight[0] }));
-        console.log('Theme = ', theme)
     }, [theme])
 
     useEffect(() => {
