@@ -2609,5 +2609,50 @@ export class CanvasEngine {
         }
       }
     }
+
+    if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+      e.preventDefault();
+      const lastShape = this.existingShapes[this.existingShapes.length - 1];
+      if (!lastShape || !lastShape.id) return;
+
+      this.existingShapes.pop();
+      this.SelectionController.setSelectedShape(null);
+      this.notifyShapeCountChange();
+
+      if (this.isStandalone) {
+        try {
+          localStorage.setItem(
+            LOCALSTORAGE_CANVAS_KEY,
+            JSON.stringify(this.existingShapes)
+          );
+        } catch (e) {
+          console.error("Error saving shapes to localStorage:", e);
+        }
+      } else if (this.sendMessage && this.roomId) {
+        try {
+          this.sendMessage?.(
+            JSON.stringify({
+              type: WsDataType.ERASER,
+              id: lastShape.id,
+              roomId: this.roomId,
+            })
+          );
+        } catch (e) {
+          MessageQueue.enqueue({
+            type: WsDataType.ERASER,
+            id: lastShape.id,
+            message: null,
+            roomId: this.roomId,
+            userId: this.userId!,
+            userName: this.userName!,
+            timestamp: new Date().toISOString(),
+            participants: null,
+            connectionId: this.connectionId!,
+          });
+          console.error("Error sending shape erase ws message", e);
+        }
+      }
+      this.clearCanvas();
+    }
   };
 }
