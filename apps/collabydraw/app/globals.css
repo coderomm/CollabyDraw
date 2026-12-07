@@ -780,6 +780,18 @@ button {
   }
 }
 
+.collabydraw-textEditorContainer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.collabydraw-texty {
+  pointer-events: auto;
+}
+
 .collabydraw-texty::-webkit-scrollbar {
   display: none;
 }
