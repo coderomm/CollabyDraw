@@ -93,6 +93,7 @@ export class CanvasEngine {
   private fillStyle: FillStyle = "solid";
   private fontFamily: FontFamily = "hand-drawn";
   private fontSize: FontSize = "Medium";
+  private fontStyle: FontStyle = "normal";
   private textAlign: TextAlign = "left";
 
   private selectedShape: Shape | null = null;
@@ -651,6 +652,11 @@ export class CanvasEngine {
 
   setFontSize(size: FontSize) {
     this.fontSize = size;
+    this.clearCanvas();
+  }
+
+  setFontStyle(style: FontStyle) {
+    this.fontStyle = style;
     this.clearCanvas();
   }
 
@@ -1630,9 +1636,27 @@ export class CanvasEngine {
   private handleTexty(e: MouseEvent) {
     const { x, y } = this.transformPanScale(e.clientX, e.clientY);
 
+    const screenX = x * this.scale + this.panX;
+    const screenY = y * this.scale + this.panY;
+
     const textarea = document.createElement("textarea");
     this.activeTextarea = textarea;
     this.activeTextPosition = { x, y };
+
+    const calFont = getFontSize(this.fontSize, this.scale);
+    const fontFamily =
+      this.fontFamily === "normal"
+        ? "Arial"
+        : this.fontFamily === "hand-drawn"
+          ? "Collabyfont, Xiaolai"
+          : "Assistant";
+    const fontString = `${this.fontStyle} ${calFont}px/1.2 ${fontFamily}`;
+
+    const rawMaxWidth =
+      window.innerWidth || document.documentElement.clientWidth;
+    const rawMaxHeight =
+      window.innerHeight || document.documentElement.clientHeight;
+
     Object.assign(textarea.style, {
       position: "absolute",
       display: "inline-block",
@@ -1649,34 +1673,22 @@ export class CanvasEngine {
       boxSizing: "content-box",
       wordBreak: "normal",
       whiteSpace: "pre",
-      transform: `translate(${x * this.scale + this.panX}px, ${y * this.scale + this.panY}px)`,
+      transform: `translate(${screenX}px, ${screenY}px)`,
       verticalAlign: "top",
       opacity: "1",
-      wrap: "off",
-      tabIndex: 0,
       dir: "auto",
-      scrollbarWidth: "none", // Firefox
-      msOverflowStyle: "none", // IE/Edge
+      scrollbarWidth: "none",
+      msOverflowStyle: "none",
       width: "auto",
       minHeight: "auto",
+      color: this.strokeFill,
+      font: fontString,
+      zIndex: "100",
+      maxWidth: `${rawMaxWidth - screenX - TEXT_ADJUSTED_HEIGHT}px`,
+      maxHeight: `${rawMaxHeight - screenY - TEXT_ADJUSTED_HEIGHT}px`,
     });
-    const calFont = getFontSize(this.fontSize, this.scale);
+
     textarea.classList.add("collabydraw-texty");
-    textarea.style.color = this.strokeFill;
-    const fontString = `${calFont}px/1.2 ${this.fontFamily === "normal" ? "Arial" : this.fontFamily === "hand-drawn" ? "Collabyfont, Xiaolai" : "Assistant"}`;
-    textarea.style.font = fontString;
-    textarea.style.zIndex = "100";
-
-    const rawMaxWidth =
-      window.innerWidth || document.documentElement.clientWidth;
-    const rawMaxHeight =
-      window.innerHeight || document.documentElement.clientHeight;
-
-    const calMaxWidth = rawMaxWidth - x - TEXT_ADJUSTED_HEIGHT;
-    const calMaxHeight = rawMaxHeight - y - TEXT_ADJUSTED_HEIGHT;
-
-    textarea.style.maxWidth = `${calMaxWidth}px`;
-    textarea.style.maxHeight = `${calMaxHeight}px`;
 
     const collabydrawContainer = document.querySelector(
       ".collabydraw-textEditorContainer"
@@ -1691,7 +1703,6 @@ export class CanvasEngine {
     }
 
     let hasUnsavedChanges = false;
-
     let span: HTMLSpanElement | null = null;
 
     const resizeTextarea = () => {
@@ -1703,8 +1714,7 @@ export class CanvasEngine {
       Object.assign(span.style, {
         visibility: "hidden",
         position: "absolute",
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
+        whiteSpace: "pre",
         font: textarea.style.font,
         padding: "0",
         margin: "0",
@@ -1717,49 +1727,41 @@ export class CanvasEngine {
       requestAnimationFrame(() => {
         textarea.style.width = `${Math.max(span!.offsetWidth + TEXT_ADJUSTED_HEIGHT, TEXT_ADJUSTED_HEIGHT)}px`;
         textarea.style.height = `${Math.max(span!.offsetHeight + TEXT_ADJUSTED_HEIGHT, TEXT_ADJUSTED_HEIGHT)}px`;
-        textarea.style.overflow = "scroll";
+        textarea.style.overflow = "hidden";
       });
     };
-
-    textarea.addEventListener("input", () => {
-      hasUnsavedChanges = true;
-      resizeTextarea();
-    });
-    textarea.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        hasUnsavedChanges = true;
-        resizeTextarea();
-      }
-    });
 
     let saveCalled = false;
     const save = () => {
       if (saveCalled) return;
       saveCalled = true;
+      document.removeEventListener("mousedown", handleClickOutside);
+
       const text = textarea.value.trim();
       if (!text) {
-        textarea.remove();
+        if (collabydrawContainer?.contains(textarea)) {
+          collabydrawContainer.removeChild(textarea);
+        }
         if (span && document.body.contains(span)) {
           document.body.removeChild(span);
         }
         return;
       }
-      if (!span) {
-        throw new Error("Span is null");
-      }
+
       this.activeTextarea = null;
       this.activeTextPosition = null;
+
       const newShape: Shape = {
         id: uuidv4(),
         type: "text",
-        x: x,
-        y: y,
+        x,
+        y,
         width: textarea.offsetWidth,
         height: textarea.offsetHeight - TEXT_ADJUSTED_HEIGHT,
         text,
         fontSize: this.fontSize,
         fontFamily: this.fontFamily,
-        fontStyle: "normal",
+        fontStyle: this.fontStyle,
         textAlign: this.textAlign,
         strokeFill: this.strokeFill,
       };
@@ -1785,21 +1787,29 @@ export class CanvasEngine {
 
       if (collabydrawContainer?.contains(textarea)) {
         collabydrawContainer.removeChild(textarea);
-        if (span && document.body.contains(span)) {
-          document.body.removeChild(span);
-        }
+      }
+      if (span && document.body.contains(span)) {
+        document.body.removeChild(span);
       }
 
       this.clearCanvas();
-      hasUnsavedChanges = false;
     };
 
     textarea.addEventListener("input", () => {
       hasUnsavedChanges = true;
+      resizeTextarea();
     });
 
     textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        hasUnsavedChanges = true;
+        resizeTextarea();
+      }
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        save();
+      }
+      if (e.key === "Escape") {
         e.preventDefault();
         save();
       }
@@ -1807,7 +1817,6 @@ export class CanvasEngine {
 
     const handleClickOutside = (e: MouseEvent) => {
       if (!textarea.contains(e.target as Node)) {
-        document.removeEventListener("mousedown", handleClickOutside);
         save();
       }
     };
@@ -1817,7 +1826,6 @@ export class CanvasEngine {
     }, 100);
 
     textarea.addEventListener("blur", () => {
-      document.removeEventListener("mousedown", handleClickOutside);
       if (hasUnsavedChanges) {
         save();
       }
@@ -1905,8 +1913,9 @@ export class CanvasEngine {
         const startX = shape.x;
         const endX = shape.x + shape.width;
         const startY = shape.y;
-        const textHeight = FONT_SIZE_MAP[shape.fontSize];
-        const endY = shape.y + textHeight;
+        const lineHeight = FONT_SIZE_MAP[shape.fontSize] * 1.2;
+        const lineCount = shape.text.split("\n").length;
+        const endY = shape.y + lineHeight * lineCount;
 
         return (
           x >= startX - tolerance &&
